@@ -291,7 +291,36 @@ jobs:
           tasks+=(":${MODULE}:assemble${BUILD_TYPE^}")
 
           echo "Menjalankan: ${gradle_cmd[*]} ${tasks[*]}"
-          "${gradle_cmd[@]}" --no-daemon --stacktrace --console=plain "${tasks[@]}"
+          "${gradle_cmd[@]}" --no-daemon --stacktrace --console=plain "${tasks[@]}" 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+
+      - name: Ringkas error build
+        if: ${{ failure() }}
+        run: |
+          set +e
+          log="$RUNNER_TEMP/gradle.log"
+          {
+            echo "## Error build Gradle"
+            echo ""
+            echo '```'
+            if [ -f "$log" ] && grep -q 'What went wrong' "$log"; then
+              awk '/What went wrong/{p=1} p{print; n++} n>=15{exit}' "$log"
+            elif [ -f "$log" ]; then
+              tail -n 30 "$log"
+            else
+              echo "Log Gradle tidak ditemukan."
+            fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ -f "$log" ]; then
+            grep -E '\.(java|kt|xml):[0-9]+: error: ' "$log" | head -n 20 | while IFS= read -r line; do
+              file=$(printf '%s' "$line" | sed -E 's#^(.*):([0-9]+): error: (.*)$#\1#')
+              num=$(printf '%s' "$line" | sed -E 's#^(.*):([0-9]+): error: (.*)$#\2#')
+              msg=$(printf '%s' "$line" | sed -E 's#^(.*):([0-9]+): error: (.*)$#\3#')
+              file=${file#"$GITHUB_WORKSPACE/"}
+              echo "::error file=$file,line=$num::$msg"
+            done
+          fi
+          exit 0
 
       - name: Kumpulkan APK
         run: |
