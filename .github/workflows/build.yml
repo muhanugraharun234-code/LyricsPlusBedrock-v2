@@ -1,0 +1,44 @@
+name: Build APK
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Ambil kode
+        uses: actions/checkout@v4
+
+      - name: Siapkan JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Uji logika (tanpa Android)
+        run: |
+          mkdir -p build/tests
+          javac -d build/tests $(find app/src/main/java/com/lyricsplus/player/logic -name '*.java') tests/TestAll.java
+          java -cp build/tests TestAll
+
+      - name: Siapkan Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build APK debug
+        run: gradle :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Unggah APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: LyricsPlus-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
