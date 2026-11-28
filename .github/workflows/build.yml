@@ -117,7 +117,7 @@ jobs:
           else
             shopt -s nullglob
             for zip in "$base"/*.zip; do
-              tmp="$RUNNER_TEMP/unzip-$(basename "$zip" .zip)"
+              tmp="$GITHUB_WORKSPACE/_android_project"
               rm -rf "$tmp"
               mkdir -p "$tmp"
               echo "Mengekstrak $(basename "$zip") ..."
@@ -128,6 +128,7 @@ jobs:
                   break
                 fi
               fi
+              rm -rf "$tmp"
             done
           fi
 
